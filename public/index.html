@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Stop Navideño</title>
+<link rel="stylesheet" href="estilo.css"><body><div class="pl" id="a"></div>
+<script>
+let S=null,off=0,token=localStorage.stopToken||(localStorage.stopToken=Math.random().toString(36).slice(2)+Date.now().toString(36)),name=localStorage.stopName||'',ws,joined=false,sentCat=-1,keep='';
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const send=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify(o));
+function connect(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>{send({t:'hello',token});if(name&&joined)send({t:'join',token,name})};
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='kicked'){joined=false;localStorage.removeItem('stopName');name='';S=null;draw();return}
+  if(m.t==='full'){alert('La sala está llena.');return}if(m.t==='state'){S=m;off=m.now-Date.now();if(m.me){joined=true}draw()}};ws.onclose=()=>setTimeout(connect,1000)}
+connect();
+const rem=()=>Math.max(0,(S.deadline-(Date.now()+off))/1000);
+const head=()=>`<div class="head"><div class="eyebrow">Liceos del Ejército</div>${S&&S.me?`<span class="pill">${S.me.pts} pts</span>`:''}</div>`;
+let key='';
+function draw(){const a=document.getElementById('a');let k,h='';
+ if(!S||!S.me){k='join';h=head()+`<div class="center"><div class="crest" style="width:64px;height:76px;margin:0 auto"><img src="escudo.png" onerror="this.parentNode.innerHTML='ESCUDO<br>LICEOS'"></div><div class="cat ser">Gran Stop Navideño</div><p class="mut">Novena Navideña</p><input id="nm" maxlength="24" placeholder="Su grado y apellido" value="${esc(name)}" autocomplete="off"><button onclick="join()">ENTRAR AL JUEGO</button></div>`}
+ else if(S.phase==='lobby'){k='lobby';h=head()+`<div class="center"><div class="cat ser">Bienvenido(a), ${esc(S.me.name)}</div><p class="mut">Esperando que el anfitrión inicie el juego…</p><p class="eyebrow">${S.count} jugadores conectados</p></div>`}
+ else if(S.phase==='intro'){k='i'+S.round;h=head()+`<div class="center"><div class="eyebrow">Ronda ${S.round+1} de ${S.rounds}</div><div class="letter">${S.letter}</div><p class="mut">Prepárese…</p></div>`}
+ else if(S.phase==='cat'){k='c'+S.round+'_'+S.cat+(S.me.locked?'L':'');
+  h=head()+`<div class="eyebrow">Ronda ${S.round+1} · Letra ${S.letter} · ${S.cat+1}/${S.cats.length}</div><div class="bar" style="margin:10px 0 18px"><i id="bar"></i></div><div class="center"><div class="big" style="font-size:90px;color:var(--bur)">${S.letter}</div><div class="cat ser">${S.catName}</div><div class="big" id="cd"></div>`+
+  (S.me.locked?`<p class="mut">Respuesta enviada ✔<br>Espere la siguiente categoría</p>`:`<input id="tx" maxlength="40" placeholder="Empieza con ${S.letter}…" autocomplete="off" autocapitalize="words" value="${esc(keep&&sentCat===S.round*10+S.cat?keep:'')}" oninput="typed()"><button onclick="fin()">ENVIAR</button>`)+`</div>`}
+ else if(S.phase==='results'){k='r'+S.round;h=head()+`<div class="center"><div class="eyebrow">Fin de la ronda ${S.round+1}</div><div class="big">+${S.me.last||0}</div><p>Puntaje total <b>${S.me.pts}</b></p><p class="mut">Puesto ${S.me.rank} de ${S.me.of}</p></div>`}
+ else{k='f';const w=S.top3||[];h=head()+`<div class="center"><div class="eyebrow">Resultado final</div><div class="big">Puesto ${S.me.rank}</div><p>${S.me.pts} puntos</p><div class="card" style="padding:12px 18px;text-align:left;width:100%">${w.map(p=>`<div class="row"><span>${p.rank}. ${esc(p.name)}</span><b>${p.pts}</b></div>`).join('')}</div><p class="ser" style="color:var(--pino)">Feliz Navidad · Gracias por participar</p></div>`}
+ if(k!==key){key=k;a.innerHTML=h;const t=document.getElementById('tx');if(t){sentCat=S.round*10+S.cat;keep='';t.focus()}}
+ else if(S&&S.me&&S.phase==='lobby'){const c=a.querySelector('.eyebrow:last-child');}}
+function join(){const v=document.getElementById('nm').value.trim();if(!v)return;name=v;localStorage.stopName=v;joined=true;send({t:'join',token,name:v})}
+let deb;function typed(){keep=document.getElementById('tx').value;clearTimeout(deb);deb=setTimeout(()=>send({t:'ans',cat:S.cat,text:keep,final:false}),250)}
+function fin(){const t=document.getElementById('tx');keep=t?t.value:keep;send({t:'ans',cat:S.cat,text:keep,final:true})}
+setInterval(()=>{if(S&&S.phase==='cat'){const r=rem();const c=document.getElementById('cd'),b=document.getElementById('bar');if(c)c.textContent=Math.ceil(r);if(b)b.style.width=(r/15*100)+'%';
+ if(r<=0.15&&!S.me.locked&&document.getElementById('tx')&&sentCat===S.round*10+S.cat){fin();S.me.locked=true}}},100);
+document.addEventListener('keydown',e=>{if(e.key==='Enter'){if(document.getElementById('tx'))fin();else if(document.getElementById('nm'))join()}});
+draw();
+</script>

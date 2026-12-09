@@ -1,0 +1,10 @@
+STOP NAVIDEÑO - Liceos del Ejército Nacional
+============================================
+Probar en este computador (necesita Node.js 18 o más: nodejs.org):
+ 1. Doble clic en INICIAR.bat. Se abre la pantalla del proyector.
+ 2. Los celulares en el mismo Wi-Fi abren la dirección que muestra el QR.
+Escudo: guarde la imagen como public\escudo.png (se ve solo).
+Reglas: 10 rondas, 7 categorías, 15 s por casilla. Respuesta única 10 pts,
+repetida 5, vacía o sin la letra 0. La palabra navideña siempre vale.
+Empate: gana quien respondió más rápido. Tecla F = pantalla completa;
+Espacio/Enter = continuar tras cada ronda.

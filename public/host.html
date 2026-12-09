@@ -1,0 +1,31 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Stop Navideño · Anfitrión</title>
+<link rel="stylesheet" href="estilo.css"><script src="qrcode.js"></script>
+<body><div class="host" id="app"></div>
+<div class="ctl"><button class="sec" id="fs">Pantalla completa (F)</button><button id="rs">Reiniciar</button></div>
+<script>
+let S=null,off=0,url='',key='',qrSvg='';
+const $=id=>document.getElementById(id);
+function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);window.ws=ws;
+ ws.onopen=()=>ws.send(JSON.stringify({t:'hello',role:'host',key:new URLSearchParams(location.search).get('k')||''}));
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='denied'){document.body.innerHTML='<p style="padding:2em">Acceso de anfitrión denegado. Abra esta página desde el computador del proyector o agregue ?k=CLAVE.</p>';return}
+  if(m.t==='state'){S=m;off=m.now-Date.now();render()}};ws.onclose=()=>setTimeout(connect,1200)}
+fetch('/info').then(r=>r.json()).then(i=>{url=i.url;const q=qrcode(0,'M');q.addData(url);q.make();qrSvg=q.createSvgTag({cellSize:6,margin:0,scalable:true});connect()});
+const send=o=>window.ws&&ws.send(JSON.stringify(o));
+const rem=()=>Math.max(0,(S.deadline-(Date.now()+off))/1000);
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const head=r=>`<div class="top"><div class="crest" id="crest"><img src="escudo.png" onerror="this.parentNode.innerHTML='ESCUDO<br>LICEOS'"></div><div><div class="eyebrow">Liceos del Ejército Nacional</div><h1>Novena Navideña · Gran Stop</h1></div><div class="r pill">${r}</div></div>`;
+const board=(n,withPts)=>`<div class="card board"><h3>CLASIFICACIÓN</h3>${S.ranking.slice(0,n).map(p=>`<div class="row"><span>${p.rank}. ${esc(p.name)}</span><b>${p.pts}${withPts&&S.roundPts[p.id]?` <small class="mut">+${S.roundPts[p.id]}</small>`:''}</b></div>`).join('')||'<div class="row mut">Aún sin jugadores</div>'}</div>`;
+function render(){if(!S)return;const a=$('app');let h='';const R=`RONDA ${S.round+1} / ${S.rounds}`;
+ if(S.phase==='lobby')h=head('SALA ABIERTA')+`<div class="main"><div class="center"><div class="qrbox">${qrSvg}</div><div class="eyebrow" style="margin-top:1em">Escanee con la cámara para jugar</div><div class="mut" style="margin-top:.3em">${esc(url)}</div></div>
+  <div class="center"><div class="cat" style="font-size:2.6em">Gran Stop Navideño</div><p class="mut" style="margin:.6em 0 1em">10 rondas · 7 categorías · 15 segundos por casilla</p><div class="count" style="font-size:6em">${S.count}</div><div class="eyebrow">jugadores conectados</div><div class="names">${(S.players||[]).slice(-40).map(n=>`<span>${esc(n)}</span>`).join('')}</div><button style="margin-top:1.2em;font-size:1.2em" onclick="send({t:'start'})" ${S.count?'':'disabled'}>INICIAR JUEGO</button></div></div>`;
+ else if(S.phase==='intro')h=head(R)+`<div class="main"><div class="center"><div class="eyebrow">Letra de la ronda ${S.round+1}</div><div class="letter">${S.letter}</div><p class="mut">Prepárese…</p></div>${board(8)}</div>`;
+ else if(S.phase==='cat')h=head(R)+`<div class="main"><div class="center"><div class="eyebrow">Categoría ${S.cat+1} de ${S.cats.length}</div><div class="cat">${S.catName}</div><div class="letter" style="font-size:10em">${S.letter}</div><div class="count" id="cd">${Math.ceil(rem())}</div><div class="bar" style="width:70%;margin-top:.6em"><i id="bar"></i></div></div>${board(8)}</div>`;
+ else if(S.phase==='results')h=head(R+' · RESULTADOS')+`<div class="main"><div class="center"><div class="eyebrow">Fin de la ronda ${S.round+1}</div><div class="cat" style="margin:.4em 0">Clasificación general</div><p class="mut">${S.round+1<S.rounds?'Siguiente ronda en unos segundos':'Resultado final a continuación'}</p><button style="margin-top:1em;font-size:1.1em" onclick="send({t:'next'})">CONTINUAR</button></div>${board(12,true)}</div>`;
+ else{const t=S.ranking;const p=i=>t[i]?`<br><b>${esc(t[i].name)}</b><br><span class="mut">${t[i].pts} pts</span>`:'';
+  h=head('RESULTADO FINAL')+`<div class="main"><div class="center"><div class="cat" style="margin-bottom:.8em">Podio · Gran Stop Navideño</div><div class="pod"><div style="height:68%"><em>2</em>${p(1)}</div><div style="height:100%"><em>1</em>${p(0)}</div><div style="height:48%"><em>3</em>${p(2)}</div></div><p class="ser" style="font-size:1.6em;color:var(--pino);margin-top:1em">Feliz Navidad · Gracias por participar</p></div>${board(10)}</div>`}
+ if(a.dataset.k!==S.phase+S.round+S.cat||S.phase==='lobby'||S.phase==='results'||S.phase==='final'){a.innerHTML=h;a.dataset.k=S.phase+S.round+S.cat}}
+setInterval(()=>{if(S&&S.phase==='cat'){const c=$('cd');if(c)c.textContent=Math.ceil(rem());const b=$('bar');if(b)b.style.width=(rem()/15*100)+'%'}},100);
+$('fs').onclick=()=>document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+$('rs').onclick=()=>{if(confirm('¿Reiniciar el juego y volver a la sala?'))send({t:'reset'})};
+addEventListener('keydown',e=>{if(e.key==='f')$('fs').click();if(e.key===' '||e.key==='Enter'){if(S&&S.phase==='results')send({t:'next'})}});
+</script>
