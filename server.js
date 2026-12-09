@@ -60,7 +60,7 @@ function onMsg(s,m){
 function lan(){for(const l of Object.values(os.networkInterfaces()))for(const i of l)if(i.family==='IPv4'&&!i.internal)return i.address;return'localhost'}
 const MIME={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml'};
 const srv=http.createServer((q,r)=>{let u=decodeURIComponent(q.url.split('?')[0]);
- if(u==='/info'){r.setHeader('content-type','application/json');return r.end(JSON.stringify({url:PUBLIC_URL||`http://${lan()}:${PORT}/`,hostKey:HOST_KEY}))}
+ if(u==='/info'){r.setHeader('content-type','application/json');const h=q.headers.host||'';const local=/^(localhost|127\.|\[::1\])/.test(h);return r.end(JSON.stringify({url:PUBLIC_URL||(local?`http://${lan()}:${PORT}/`:`${q.headers['x-forwarded-proto']||'https'}://${h}/`),hostKey:HOST_KEY}))}
  if(u==='/')u='/index.html';if(u==='/host')u='/host.html';
  const f=path.join(__dirname,'public',path.normalize(u).replace(/^(\.\.[\/\\])+/,''));
  if(!f.startsWith(path.join(__dirname,'public')))return r.writeHead(403).end();
